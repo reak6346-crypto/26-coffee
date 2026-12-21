@@ -453,12 +453,14 @@
       document.getElementById('cart-total-khr').textContent = `${Math.round(total * RATE).toLocaleString()} ៛`;
     }
 
-    function openQRModal() {
+   function openQRModal() {
       if (cart.length === 0) return alert('សូមជ្រើសរើសភេសជ្ជៈជាមុនសិន!');
       const { total } = getTotals();
       document.getElementById('qr-amount').textContent = `$${total.toFixed(2)}`;
       document.getElementById('qr-amount-khr').textContent = `${Math.round(total * RATE).toLocaleString()} ៛`;
-      document.getElementById('qr-img').src = 'images/qr.jpg';
+      document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=26Coffee-Pay-${total.toFixed(2)}USD`;
+      document.getElementById('qr-modal').classList.remove('hidden');
+    }
 
     function confirmQRPayment() {
       closeModal('qr-modal');
