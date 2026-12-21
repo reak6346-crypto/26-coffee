@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>26 Coffee - ប្រព័ន្ធគ្រប់គ្រងហាងកាហ្វេ & POS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Kantumruy Pro', sans-serif;
+      background-color: #f8f5f2;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #receipt-print-area, #receipt-print-area * { visibility: visible; }
+      #receipt-print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        margin: 0;
+        padding: 10px;
+        box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="text-stone-800 h-screen flex flex-col overflow-hidden">
+
+  <!-- Header -->
+  <header class="bg-stone-900 text-white px-6 py-3 flex items-center justify-between shadow-md no-print">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full bg-amber-600 flex items-center justify-center font-bold text-lg">26</div>
+      <img src="images/logo 92-coffee.jpeg" alt="26 Coffee Logo" class="w-10 h-10 rounded-full object-cover border-2 border-amber-500 bg-white" />
+      <div>
+        <h1 class="font-bold text-lg leading-tight">26 Coffee</h1>
+        <p class="text-xs text-stone-400">ប្រព័ន្ធគ្រប់គ្រងហាងកាហ្វេ & POS</p>
+      </div>
+    </div>
+    <nav class="flex gap-2">
+      <button onclick="switchTab('pos')" id="tab-pos" class="px-4 py-2 rounded-lg bg-amber-600 font-medium text-sm transition">
+        ☕ លក់ (POS)
+      </button>
+      <button onclick="switchTab('history')" id="tab-history" class="px-4 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 font-medium text-sm transition">
+        📜 ប្រវត្តិលក់
+      </button>
+      <button onclick="switchTab('admin')" id="tab-admin" class="px-4 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 font-medium text-sm transition">
+        ⚙️ Admin
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 overflow-hidden flex no-print">
+
+    <!-- POS VIEW -->
+    <section id="view-pos" class="flex-1 flex overflow-hidden">
+      <!-- Left: Menu -->
+      <div class="flex-1 flex flex-col p-5 overflow-hidden">
+        <!-- Search & Category Filter -->
+        <div class="flex flex-wrap gap-3 mb-4 items-center">
+          <input id="search-input" type="text" placeholder="ស្វែងរកភេសជ្ជៈ..." oninput="renderMenu()"
+            class="px-4 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 w-64 text-sm" />
+          <div class="flex gap-2 flex-wrap" id="category-buttons">
+            <button onclick="setCategory('all')" data-cat="all" class="cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white">ទាំងអស់</button>
+            <button onclick="setCategory('coffee')" data-cat="coffee" class="cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-white border border-stone-300 hover:bg-stone-100">កាហ្វេ</button>
+            <button onclick="setCategory('tea')" data-cat="tea" class="cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-white border border-stone-300 hover:bg-stone-100">តែ</button>
+            <button onclick="setCategory('frappe')" data-cat="frappe" class="cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-white border border-stone-300 hover:bg-stone-100">ក្រឡុក</button>
+            <button onclick="setCategory('bakery')" data-cat="bakery" class="cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-white border border-stone-300 hover:bg-stone-100">នំ</button>
+          </div>
+        </div>
+
+        <!-- Menu Grid -->
+        <div id="menu-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 overflow-y-auto pb-6 pr-1"></div>
+      </div>
+
+      <!-- Right: Cart -->
+      <aside class="w-96 bg-white border-l border-stone-200 flex flex-col shadow-lg">
+        <div class="p-4 border-b border-stone-200 flex justify-between items-center">
+          <h2 class="font-bold text-base">កន្ត្រកគិតលុយ</h2>
+          <button onclick="clearCart()" class="text-xs text-red-600 hover:underline">សម្អាតទាំងអស់</button>
+        </div>
+
+        <div id="cart-items" class="flex-1 overflow-y-auto p-4 space-y-3">
+          <p class="text-center text-stone-400 text-sm mt-10">មិនទាន់មានទំនិញក្នុងកន្ត្រកទេ</p>
+        </div>
+
+        <div class="p-4 border-t border-stone-200 bg-stone-50 space-y-3">
+          <div class="flex justify-between text-sm">
+            <span>សរុបបណ្ដោះអាសន្ន</span>
+            <span id="cart-subtotal" class="font-semibold">$0.00</span>
+          </div>
+          <div class="flex justify-between items-center text-sm">
+            <span>បញ្ចុះតម្លៃ (%)</span>
+            <input id="discount-input" type="number" min="0" max="100" value="0" oninput="renderCart()"
+              class="w-20 px-2 py-1 border border-stone-300 rounded-lg text-right bg-white" />
+          </div>
+          <div class="flex justify-between text-base font-bold text-stone-900 pt-2 border-t border-stone-200">
+            <span>សរុបត្រូវបង់</span>
+            <div class="text-right">
+              <div id="cart-total-usd">$0.00</div>
+              <div id="cart-total-khr" class="text-xs text-stone-500 font-normal">0 ៛</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button onclick="checkout('Cash')" class="py-3 rounded-xl bg-stone-800 hover:bg-stone-900 text-white font-semibold text-sm transition">
+              💵 សាច់ប្រាក់
+            </button>
+            <button onclick="openQRModal()" class="py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition">
+              📱 បង់ប្រាក់ QR
+            </button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- HISTORY VIEW -->
+    <section id="view-history" class="hidden flex-1 p-6 overflow-y-auto">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-xl font-bold">ប្រវត្តិលក់ / ការបញ្ជាទិញ</h2>
+          <span class="text-sm text-stone-500">អត្រាប្តូរប្រាក់: $1 = 4,000 ៛</span>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-stone-200 overflow-hidden">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-stone-100 text-stone-600">
+              <tr>
+                <th class="p-3">លេខវិក្កយបត្រ</th>
+                <th class="p-3">កាលបរិច្ឆេទ</th>
+                <th class="p-3">ទំនិញ</th>
+                <th class="p-3">ការទូទាត់</th>
+                <th class="p-3 text-right">សរុប ($)</th>
+                <th class="p-3 text-center">សកម្មភាព</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-stone-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN VIEW -->
+    <section id="view-admin" class="hidden flex-1 p-6 overflow-y-auto">
+      <div class="max-w-5xl mx-auto space-y-6">
+        <!-- Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm">
+            <p class="text-sm text-stone-500">ចំណូលសរុប</p>
+            <p id="stat-revenue" class="text-2xl font-bold text-amber-700 mt-1">$0.00</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm">
+            <p class="text-sm text-stone-500">ចំនួនវិក្កយបត្រសរុប</p>
+            <p id="stat-orders" class="text-2xl font-bold text-stone-800 mt-1">0</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm">
+            <p class="text-sm text-stone-500">ចំនួនមុខភេសជ្ជៈ</p>
+            <p id="stat-items" class="text-2xl font-bold text-stone-800 mt-1">0</p>
+          </div>
+        </div>
+
+        <!-- Add Product Form -->
+        <div class="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm">
+          <h3 class="font-bold text-base mb-4">បន្ថែម / កែប្រែមុខភេសជ្ជៈ</h3>
+          <form id="product-form" onsubmit="saveProduct(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+            <input type="hidden" id="edit-id" />
+            <input id="prod-name-km" type="text" required placeholder="ឈ្មោះខ្មែរ (ឧ. កាហ្វេទឹកកក)" class="px-3 py-2 border rounded-xl text-sm" />
+            <input id="prod-name-en" type="text" required placeholder="ឈ្មោះអង់គ្លេស (Iced Coffee)" class="px-3 py-2 border rounded-xl text-sm" />
+            <input id="prod-price" type="number" step="0.05" min="0" required placeholder="តម្លៃ ($)" class="px-3 py-2 border rounded-xl text-sm" />
+            <select id="prod-category" class="px-3 py-2 border rounded-xl text-sm bg-white">
+              <option value="coffee">កាហ្វេ (Coffee)</option>
+              <option value="tea">តែ (Tea)</option>
+              <option value="frappe">ក្រឡុក (Frappe)</option>
+              <option value="bakery">នំ (Bakery)</option>
+            </select>
+            <div class="flex gap-2">
+              <input id="prod-icon" type="text" placeholder="Emoji ឬ URL" value="☕" class="w-24 px-3 py-2 border rounded-xl text-sm" />
+              <button type="submit" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-semibold px-3">រក្សាទុក</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Product List -->
+        <div class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-stone-100 text-stone-600">
+              <tr>
+                <th class="p-3">រូបភាព</th>
+                <th class="p-3">ឈ្មោះ</th>
+                <th class="p-3">ប្រភេទ</th>
+                <th class="p-3 text-right">តម្លៃ</th>
+                <th class="p-3 text-center">សកម្មភាព</th>
+              </tr>
+            </thead>
+            <tbody id="admin-menu-body" class="divide-y divide-stone-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Customize Item Modal -->
+  <div id="option-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 no-print">
+    <div class="bg-white rounded-2xl p-6 w-80 shadow-xl space-y-4">
+      <h3 id="modal-item-name" class="font-bold text-lg text-center"></h3>
+      <div>
+        <label class="text-xs font-semibold text-stone-500">ទំហំ (Size)</label>
+        <div class="grid grid-cols-3 gap-2 mt-1">
+          <button onclick="selectOption('size','S',0)" class="opt-size py-2 rounded-lg border text-sm font-medium bg-amber-600 text-white" data-val="S">S</button>
+          <button onclick="selectOption('size','M',0.25)" class="opt-size py-2 rounded-lg border text-sm font-medium" data-val="M">M (+$0.25)</button>
+          <button onclick="selectOption('size','L',0.50)" class="opt-size py-2 rounded-lg border text-sm font-medium" data-val="L">L (+$0.50)</button>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-stone-500">កម្រិតផ្អែម (Sugar)</label>
+        <div class="grid grid-cols-4 gap-1 mt-1">
+          <button onclick="selectOption('sugar','0%')" class="opt-sugar py-1.5 rounded-lg border text-xs" data-val="0%">0%</button>
+          <button onclick="selectOption('sugar','50%')" class="opt-sugar py-1.5 rounded-lg border text-xs" data-val="50%">50%</button>
+          <button onclick="selectOption('sugar','75%')" class="opt-sugar py-1.5 rounded-lg border text-xs" data-val="75%">75%</button>
+          <button onclick="selectOption('sugar','100%')" class="opt-sugar py-1.5 rounded-lg border text-xs bg-amber-600 text-white" data-val="100%">100%</button>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeModal('option-modal')" class="flex-1 py-2 rounded-xl border text-sm">បោះបង់</button>
+        <button onclick="confirmAddToCart()" class="flex-1 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold">បន្ថែមចូលកន្ត្រក</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KHQR Modal -->
+  <div id="qr-modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50 no-print">
+    <div class="bg-white rounded-2xl w-80 overflow-hidden shadow-2xl">
+      <div class="bg-red-600 text-white text-center py-3 font-bold tracking-wider">KHQR</div>
+      <div class="p-6 text-center space-y-3">
+        <p class="font-bold text-lg">26 Coffee</p>
+        <p id="qr-amount" class="text-2xl font-bold text-stone-900">$0.00</p>
+        <p id="qr-amount-khr" class="text-sm text-stone-500">0 ៛</p>
+        <div class="w-48 h-48 mx-auto bg-stone-100 border-2 border-stone-200 rounded-xl flex items-center justify-center">
+          <img id="qr-img" src="" alt="KHQR" class="w-44 h-44 object-contain" />
+        </div>
+        <p class="text-xs text-stone-400">សូមស្កេនដើម្បីទូទាត់ប្រាក់</p>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeModal('qr-modal')" class="flex-1 py-2 rounded-xl border text-sm">បោះបង់</button>
+          <button onclick="confirmQRPayment()" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">បានបង់រួច</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receipt-modal" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-5 w-80 shadow-2xl space-y-4">
+      <div id="receipt-print-area" class="text-xs space-y-2 text-stone-800">
+        <div class="text-center border-b border-dashed pb-2">
+          <h3 class="font-bold text-base">26 Coffee</h3>
+          <p>ភ្នំពេញ, កម្ពុជា</p>
+          <p id="rec-meta" class="text-[10px] text-stone-500 mt-1"></p>
+        </div>
+        <div id="rec-items" class="space-y-1 border-b border-dashed pb-2"></div>
+        <div id="rec-totals" class="space-y-1"></div>
+        <p class="text-center pt-2 text-[10px] text-stone-500">សូមអរគុណ! សូមអញ្ជើញមកពិសាម្ដងទៀត</p>
+      </div>
+      <div class="flex gap-2 no-print">
+        <button onclick="closeModal('receipt-modal')" class="flex-1 py-2 rounded-xl border text-sm">បិទ</button>
+        <button onclick="window.print()" class="flex-1 py-2 rounded-xl bg-stone-900 text-white text-sm font-semibold">🖨 បោះពុម្ព</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RATE = 4000;
+    const defaultMenu = [
+      { id: 1, nameKm: 'តែក្រូចឆ្មារ', nameEn: 'Lemon Tea', price: 1.75, icon: '🍋', category: 'tea' },
+      { id: 2, nameKm: 'តែទឹកដោះគោថៃ', nameEn: 'Thai Milk Tea', price: 2.00, icon: '🧋', category: 'tea' },
+      { id: 3, nameKm: 'តែស្ត្របឺរី', nameEn: 'Strawberry Tea', price: 2.25, icon: '🍓', category: 'tea' },
+      { id: 4, nameKm: 'ការ៉ាម៉ែលក្រឡុក', nameEn: 'Caramel Frappe', price: 2.75, icon: '🍨', category: 'frappe' },
+      { id: 5, nameKm: 'សូកូឡាក្រឡុក', nameEn: 'Chocolate Frappe', price: 2.75, icon: '🥤', category: 'frappe' },
+      { id: 6, nameKm: 'បឺរីក្រឡុក', nameEn: 'Berry Smoothie', price: 2.50, icon: '🫐', category: 'frappe' },
+      { id: 7, nameKm: 'អាមេរិកាណូទឹកកក', nameEn: 'Iced Americano', price: 1.75, icon: '☕', category: 'coffee' },
+      { id: 8, nameKm: 'ឡាតេទឹកកក', nameEn: 'Iced Latte', price: 2.25, icon: '🥛', category: 'coffee' },
+      { id: 9, nameKm: 'ក្រូសង់', nameEn: 'Croissant', price: 2.00, icon: '🥐', category: 'bakery' }
+    ];
+
+    let menu = JSON.parse(localStorage.getItem('26coffee_menu')) || defaultMenu;
+    let orders = JSON.parse(localStorage.getItem('26coffee_orders')) || [];
+    let cart = [];
+    let currentCategory = 'all';
+    let selectedProduct = null;
+    let currentOpts = { size: 'S', sizeAdd: 0, sugar: '100%' };
+
+    function saveData() {
+      localStorage.setItem('26coffee_menu', JSON.stringify(menu));
+      localStorage.setItem('26coffee_orders', JSON.stringify(orders));
+    }
+
+    function switchTab(tab) {
+      ['pos', 'history', 'admin'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        btn.className = t === tab
+          ? 'px-4 py-2 rounded-lg bg-amber-600 font-medium text-sm transition'
+          : 'px-4 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 font-medium text-sm transition';
+      });
+      if (tab === 'history') renderHistory();
+      if (tab === 'admin') renderAdmin();
+    }
+
+    function setCategory(cat) {
+      currentCategory = cat;
+      document.querySelectorAll('.cat-btn').forEach(b => {
+        b.className = b.dataset.cat === cat
+          ? 'cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white'
+          : 'cat-btn px-4 py-2 rounded-xl text-sm font-medium bg-white border border-stone-300 hover:bg-stone-100';
+      });
+      renderMenu();
+    }
+
+    function renderIcon(icon) {
+      if (icon && (icon.startsWith('http') || icon.startsWith('data:'))) {
+        return `<img src="${icon}" class="w-full h-full object-cover rounded-xl" />`;
+      }
+      return `<span class="text-5xl">${icon || '☕'}</span>`;
+    }
+
+    function renderMenu() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const grid = document.getElementById('menu-grid');
+      const filtered = menu.filter(item =>
+        (currentCategory === 'all' || item.category === currentCategory) &&
+        (item.nameKm.toLowerCase().includes(q) || item.nameEn.toLowerCase().includes(q))
+      );
+
+      grid.innerHTML = filtered.map(item => `
+        <div class="bg-white rounded-2xl p-3 border border-stone-200 shadow-sm flex flex-col justify-between hover:border-amber-400 transition">
+          <div>
+            <div class="h-28 bg-stone-100 rounded-xl flex items-center justify-center mb-3 overflow-hidden">
+              ${renderIcon(item.icon)}
+            </div>
+            <h3 class="font-bold text-sm leading-snug">${item.nameKm}</h3>
+            <p class="text-xs text-stone-400">${item.nameEn}</p>
+          </div>
+          <div class="flex items-center justify-between mt-3 pt-2 border-t border-stone-100">
+            <div>
+              <div class="font-bold text-sm">$${item.price.toFixed(2)}</div>
+              <div class="text-[10px] text-stone-500">${(item.price * RATE).toLocaleString()} ៛</div>
+            </div>
+            <button onclick="openOptionModal(${item.id})" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-600 hover:text-white text-amber-800 text-xs font-semibold transition">
+              + បន្ថែម
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openOptionModal(id) {
+      selectedProduct = menu.find(m => m.id === id);
+      currentOpts = { size: 'S', sizeAdd: 0, sugar: '100%' };
+      document.getElementById('modal-item-name').textContent = selectedProduct.nameKm;
+      updateOptionButtons();
+      document.getElementById('option-modal').classList.remove('hidden');
+    }
+
+    function selectOption(type, val, add = 0) {
+      if (type === 'size') {
+        currentOpts.size = val;
+        currentOpts.sizeAdd = add;
+      } else {
+        currentOpts.sugar = val;
+      }
+      updateOptionButtons();
+    }
+
+    function updateOptionButtons() {
+      document.querySelectorAll('.opt-size').forEach(b => {
+        b.className = b.dataset.val === currentOpts.size
+          ? 'opt-size py-2 rounded-lg border text-sm font-medium bg-amber-600 text-white'
+          : 'opt-size py-2 rounded-lg border text-sm font-medium';
+      });
+      document.querySelectorAll('.opt-sugar').forEach(b => {
+        b.className = b.dataset.val === currentOpts.sugar
+          ? 'opt-sugar py-1.5 rounded-lg border text-xs bg-amber-600 text-white'
+          : 'opt-sugar py-1.5 rounded-lg border text-xs';
+      });
+    }
+
+    function confirmAddToCart() {
+      const unitPrice = selectedProduct.price + currentOpts.sizeAdd;
+      const key = `${selectedProduct.id}-${currentOpts.size}-${currentOpts.sugar}`;
+      const existing = cart.find(c => c.key === key);
+      if (existing) {
+        existing.qty++;
+      } else {
+        cart.push({
+          key,
+          id: selectedProduct.id,
+          nameKm: selectedProduct.nameKm,
+          size: currentOpts.size,
+          sugar: currentOpts.sugar,
+          price: unitPrice,
+          qty: 1
+        });
+      }
+      closeModal('option-modal');
+      renderCart();
+    }
+
+    function changeQty(key, delta) {
+      const item = cart.find(c => c.key === key);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(c => c.key !== key);
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      document.getElementById('discount-input').value = 0;
+      renderCart();
+    }
+
+    function getTotals() {
+      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const discPct = Math.min(100, Math.max(0, Number(document.getElementById('discount-input').value) || 0));
+      const discount = subtotal * (discPct / 100);
+      const total = subtotal - discount;
+      return { subtotal, discPct, discount, total };
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cart-items');
+      if (cart.length === 0) {
+        container.innerHTML = '<p class="text-center text-stone-400 text-sm mt-10">មិនទាន់មានទំនិញក្នុងកន្ត្រកទេ</p>';
+      } else {
+        container.innerHTML = cart.map(item => `
+          <div class="flex items-center justify-between bg-stone-50 p-2.5 rounded-xl border border-stone-200">
+            <div class="flex-1 pr-2">
+              <div class="font-semibold text-sm">${item.nameKm}</div>
+              <div class="text-[11px] text-stone-500">ទំហំ ${item.size} • ផ្អែម ${item.sugar}</div>
+              <div class="text-xs font-bold text-amber-700 mt-0.5">$${(item.price * item.qty).toFixed(2)}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="changeQty('${item.key}', -1)" class="w-6 h-6 rounded-lg bg-white border font-bold text-xs">-</button>
+              <span class="w-5 text-center text-xs font-semibold">${item.qty}</span>
+              <button onclick="changeQty('${item.key}', 1)" class="w-6 h-6 rounded-lg bg-white border font-bold text-xs">+</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      const { subtotal, total } = getTotals();
+      document.getElementById('cart-subtotal').textContent = `$${subtotal.toFixed(2)}`;
+      document.getElementById('cart-total-usd').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('cart-total-khr').textContent = `${Math.round(total * RATE).toLocaleString()} ៛`;
+    }
+
+    function openQRModal() {
+      if (cart.length === 0) return alert('សូមជ្រើសរើសភេសជ្ជៈជាមុនសិន!');
+      const { total } = getTotals();
+      document.getElementById('qr-amount').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('qr-amount-khr').textContent = `${Math.round(total * RATE).toLocaleString()} ៛`;
+      document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=26Coffee-Pay-${total.toFixed(2)}USD`;
+      document.getElementById('qr-modal').classList.remove('hidden');
+    }
+
+    function confirmQRPayment() {
+      closeModal('qr-modal');
+      checkout('KHQR');
+    }
+
+    function checkout(method) {
+      if (cart.length === 0) return alert('សូមជ្រើសរើសភេសជ្ជៈជាមុនសិន!');
+      const { subtotal, discPct, total } = getTotals();
+      const order = {
+        id: 'INV-' + String(orders.length + 1).padStart(4, '0'),
+        date: new Date().toLocaleString('km-KH'),
+        items: [...cart],
+        subtotal,
+        discPct,
+        total,
+        method
+      };
+      orders.unshift(order);
+      saveData();
+      showReceipt(order);
+      clearCart();
+    }
+
+    function showReceipt(order) {
+      document.getElementById('rec-meta').textContent = `${order.id} | ${order.date} | ${order.method}`;
+      document.getElementById('rec-items').innerHTML = order.items.map(i => `
+        <div class="flex justify-between">
+          <span>${i.nameKm} (${i.size}/${i.sugar}) x${i.qty}</span>
+          <span>$${(i.price * i.qty).toFixed(2)}</span>
+        </div>
+      `).join('');
+      document.getElementById('rec-totals').innerHTML = `
+        <div class="flex justify-between"><span>សរុប</span><span>$${order.subtotal.toFixed(2)}</span></div>
+        <div class="flex justify-between"><span>បញ្ចុះតម្លៃ</span><span>${order.discPct}%</span></div>
+        <div class="flex justify-between font-bold text-sm pt-1 border-t">
+          <span>ត្រូវបង់</span>
+          <span>$${order.total.toFixed(2)} (${Math.round(order.total * RATE).toLocaleString()} ៛)</span>
+        </div>
+      `;
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById('history-table-body');
+      if (orders.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-stone-400">មិនទាន់មានប្រវត្តិលក់ទេ</td></tr>';
+        return;
+      }
+      tbody.innerHTML = orders.map((o, idx) => `
+        <tr>
+          <td class="p-3 font-semibold">${o.id}</td>
+          <td class="p-3 text-stone-500">${o.date}</td>
+          <td class="p-3">${o.items.map(i => `${i.nameKm} x${i.qty}`).join(', ')}</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded-full text-xs ${o.method === 'KHQR' ? 'bg-red-100 text-red-700' : 'bg-stone-200'}">${o.method}</span></td>
+          <td class="p-3 text-right font-bold">$${o.total.toFixed(2)}</td>
+          <td class="p-3 text-center">
+            <button onclick='showReceipt(orders[${idx}])' class="text-xs text-amber-700 hover:underline">មើលវិក្កយបត្រ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAdmin() {
+      const revenue = orders.reduce((s, o) => s + o.total, 0);
+      document.getElementById('stat-revenue').textContent = `$${revenue.toFixed(2)}`;
+      document.getElementById('stat-orders').textContent = orders.length;
+      document.getElementById('stat-items').textContent = menu.length;
+
+      document.getElementById('admin-menu-body').innerHTML = menu.map(item => `
+        <tr>
+          <td class="p-3 text-2xl">${item.icon.startsWith('http') ? `<img src="${item.icon}" class="w-9 h-9 rounded object-cover"/>` : item.icon}</td>
+          <td class="p-3"><div class="font-semibold">${item.nameKm}</div><div class="text-xs text-stone-400">${item.nameEn}</div></td>
+          <td class="p-3 capitalize">${item.category}</td>
+          <td class="p-3 text-right font-bold">$${item.price.toFixed(2)}</td>
+          <td class="p-3 text-center space-x-2">
+            <button onclick="editProduct(${item.id})" class="text-xs text-blue-600 hover:underline">កែប្រែ</button>
+            <button onclick="deleteProduct(${item.id})" class="text-xs text-red-600 hover:underline">លុប</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function saveProduct(e) {
+      e.preventDefault();
+      const editId = document.getElementById('edit-id').value;
+      const data = {
+        nameKm: document.getElementById('prod-name-km').value.trim(),
+        nameEn: document.getElementById('prod-name-en').value.trim(),
+        price: parseFloat(document.getElementById('prod-price').value),
+        category: document.getElementById('prod-category').value,
+        icon: document.getElementById('prod-icon').value.trim() || '☕'
+      };
+      if (editId) {
+        const idx = menu.findIndex(m => m.id == editId);
+        if (idx > -1) menu[idx] = { ...menu[idx], ...data };
+      } else {
+        menu.push({ id: Date.now(), ...data });
+      }
+      document.getElementById('product-form').reset();
+      document.getElementById('edit-id').value = '';
+      saveData();
+      renderAdmin();
+      renderMenu();
+    }
+
+    function editProduct(id) {
+      const item = menu.find(m => m.id === id);
+      if (!item) return;
+      document.getElementById('edit-id').value = item.id;
+      document.getElementById('prod-name-km').value = item.nameKm;
+      document.getElementById('prod-name-en').value = item.nameEn;
+      document.getElementById('prod-price').value = item.price;
+      document.getElementById('prod-category').value = item.category;
+      document.getElementById('prod-icon').value = item.icon;
+    }
+
+    function deleteProduct(id) {
+      if (!confirm('តើអ្នកពិតជាចង់លុបមុខភេសជ្ជៈនេះមែនទេ?')) return;
+      menu = menu.filter(m => m.id !== id);
+      saveData();
+      renderAdmin();
+      renderMenu();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    renderMenu();
+    renderCart();
+  </script>
+</body>
+</html>
